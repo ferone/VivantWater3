@@ -791,6 +791,32 @@ export const alternativeLinksApi = {
     return data;
   },
 
+  async update(
+    id: string,
+    updates: Partial<Pick<AlternativeSupplierLink, 'price_estimate_usd' | 'lead_time_weeks' | 'product_model' | 'notes' | 'is_primary'>>
+  ): Promise<AlternativeSupplierLink | null> {
+    const timestamp = now();
+
+    if (isDemoMode) {
+      return collections.alternativeLinks.update(id, {
+        ...updates,
+        updated_at: timestamp,
+      });
+    }
+
+    const { data } = await supabase!
+      .from('alternative_supplier_links')
+      .update({
+        ...updates,
+        updated_at: timestamp,
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    return data;
+  },
+
   async delete(id: string): Promise<boolean> {
     if (isDemoMode) {
       return collections.alternativeLinks.delete(id);
