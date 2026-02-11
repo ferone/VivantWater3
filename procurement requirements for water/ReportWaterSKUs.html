@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desalination Plant Asset Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-link.active {
+            background-color: #e0f2fe;
+            color: #0c4a6e;
+            font-weight: 600;
+        }
+        tr.hidden {
+            display: none;
+        }
+        /* Tooltip container */
+        .tooltip {
+            position: relative;
+            display: inline-block;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 120px;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            padding: 5px 0;
+            border-radius: 6px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -60px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.75rem;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals (Slate/Gray) with Cyan Accents -->
+    <!-- Application Structure Plan: Single-page dashboard with sticky sidebar. 
+         Updated to include specific columns for "Catalog" (Original) and "Alternative" (Chinese).
+         Data structures updated to include URL fields. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body>
+    <div class="flex">
+        <aside class="w-64 fixed top-0 left-0 h-screen bg-white border-r border-gray-200 overflow-y-auto shadow-sm hidden md:block z-10">
+            <div class="p-6">
+                <h2 class="text-xl font-bold text-cyan-800">Asset Explorer</h2>
+                <p class="text-xs text-gray-500">IMCC Equipment</p>
+            </div>
+            <nav class="flex flex-col p-4 space-y-2" id="sidebar-nav">
+                <a href="#dashboard" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-chart-pie mr-2"></i> Dashboard</a>
+                <a href="#pumps" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-water mr-2"></i> Pumps</a>
+                <a href="#filters" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-filter mr-2"></i> Filters & Membranes</a>
+                <a href="#powerhouse" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-bolt mr-2"></i> Powerhouse</a>
+                <a href="#erd" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-recycle mr-2"></i> Energy Recovery</a>
+                <a href="#air" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-wind mr-2"></i> Air System</a>
+                <a href="#genset" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-charging-station mr-2"></i> Generator Set</a>
+                <a href="#valves" class="nav-link text-gray-600 hover:bg-gray-100 font-medium px-4 py-2 rounded-lg"><i class="fas fa-wrench mr-2"></i> Valves</a>
+            </nav>
+        </aside>
+
+        <main class="flex-1 md:ml-64 p-4 md:p-8 lg:p-12">
+            <header class="mb-8">
+                <h1 class="text-3xl font-bold text-gray-800">Desalination Plant Asset Explorer</h1>
+                <p class="text-gray-600 mt-2">Interactive dashboard with direct access to <strong>Original Catalogs</strong> and <strong>Chinese Alternative</strong> specifications.</p>
+                <div class="mt-6 relative">
+                    <i class="fas fa-search absolute left-3 top-3.5 text-gray-400"></i>
+                    <input type="text" id="global-search" placeholder="Search assets (e.g., 'Grundfos', 'APP 78', 'VFD')..." class="w-full max-w-2xl pl-10 pr-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                </div>
+            </header>
+
+            <section id="dashboard" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Asset Dashboard</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">Pump Distribution by Type</h3>
+                        <div class="chart-container" style="height:350px; max-height:400px;">
+                            <canvas id="pumpChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-800 mb-4">VFD Distribution by Capacity</h3>
+                        <div class="chart-container" style="height:350px; max-height:400px;">
+                            <canvas id="vfdChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Template for Tables -->
+            <!-- Columns: Tag, Equip, Specs, Qty, Catalog (Link), Alternative (Link) -->
+
+            <section id="pumps" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Pumps</h2>
+                <p class="text-sm text-gray-500 mb-4">Includes Intake, High Pressure, Backwash, and Dosing pumps.</p>
+                <div class="bg-white overflow-x-auto rounded-lg shadow-md border border-gray-200">
+                    <table class="w-full min-w-max data-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Tag</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Equipment</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Specs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Docs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-cyan-600 uppercase tracking-wider">Alternative</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="pumps-table"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="filters" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Filters & Membranes</h2>
+                <p class="text-sm text-gray-500 mb-4">Key assets: RO Membranes, UF Modules, Cartridges.</p>
+                <div class="bg-white overflow-x-auto rounded-lg shadow-md border border-gray-200">
+                    <table class="w-full min-w-max data-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Tag</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Equipment</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Specs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Docs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-cyan-600 uppercase tracking-wider">Alternative</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="filters-table"></tbody>
+                    </table>
+                </div>
+            </section>
+            
+            <section id="powerhouse" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Powerhouse</h2>
+                <p class="text-sm text-gray-500 mb-4">VFDs, Transformers, and Switchgear.</p>
+                <div class="bg-white overflow-x-auto rounded-lg shadow-md border border-gray-200">
+                    <table class="w-full min-w-max data-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Equipment</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Specifications</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Docs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-cyan-600 uppercase tracking-wider">Alternative</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="powerhouse-table"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="erd" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Energy Recovery (ERD)</h2>
+                <div class="bg-white overflow-x-auto rounded-lg shadow-md border border-gray-200">
+                    <table class="w-full min-w-max data-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Tag</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Equipment</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Specs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Docs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-cyan-600 uppercase tracking-wider">Alternative</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="erd-table"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="air" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Air System</h2>
+                <div class="bg-white overflow-x-auto rounded-lg shadow-md border border-gray-200">
+                    <table class="w-full min-w-max data-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Tag</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Equipment</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Specs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Docs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-cyan-600 uppercase tracking-wider">Alternative</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="air-table"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="genset" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Generator Set</h2>
+                <div class="bg-white overflow-x-auto rounded-lg shadow-md border border-gray-200">
+                    <table class="w-full min-w-max data-table">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Equipment</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Engine Specs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Alternator Specs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Qty</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Docs</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-cyan-600 uppercase tracking-wider">Alternative</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="genset-table"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="valves" class="content-section mb-12">
+                <h2 class="text-2xl font-semibold text-gray-700 border-b pb-2">Valves</h2>
+                <p class="text-sm text-gray-500 mb-4">Partial list. Search by P&ID.</p>
+                <div class="bg-white overflow-x-auto rounded-lg shadow-md border border-gray-200 h-96">
+                    <table class="w-full min-w-max data-table">
+                        <thead class="bg-gray-50 sticky top-0 z-10">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Area</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">P&ID</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Equipment</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Size</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Brand</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-cyan-600 uppercase tracking-wider">Alternative</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200" id="valves-table"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // Helper to create link buttons
+        function createLinks(origUrl, altUrl, altName) {
+            let html = '';
+            if (origUrl) {
+                html += `<td class="px-6 py-4 whitespace-nowrap">
+                    <a href="${origUrl}" target="_blank" class="text-blue-600 hover:text-blue-800 text-sm font-medium tooltip">
+                        <i class="fas fa-file-pdf text-lg"></i> Catalog
+                        <span class="tooltiptext">View Original SKU</span>
+                    </a>
+                </td>`;
+            } else {
+                html += `<td class="px-6 py-4 whitespace-nowrap text-gray-400 text-sm">-</td>`;
+            }
+            
+            if (altUrl && altName) {
+                html += `<td class="px-6 py-4 whitespace-nowrap">
+                    <a href="${altUrl}" target="_blank" class="text-cyan-600 hover:text-cyan-800 text-sm font-bold flex items-center tooltip">
+                        <span class="mr-1 text-xs bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded-full border border-cyan-200">Alt</span> ${altName}
+                        <span class="tooltiptext">View ${altName} Catalog</span>
+                    </a>
+                </td>`;
+            } else {
+                 html += `<td class="px-6 py-4 whitespace-nowrap text-gray-400 text-sm">-</td>`;
+            }
+            return html;
+        }
+
+        const pumpData = [
+            { tag: '210-P-1..5', equip: 'Intake Pump', motor: 'Brand: Indar, 90 KW', pump: 'Brand: Indar, Model: UGP-1225-01', qty: '5 Units', 
+              origLink: 'https://www.ingeteam.com/Download/4776/attachment/ugp-m-ficha-producto-eng.pdf.aspx', 
+              altName: 'Fengqiu', altLink: 'http://www.fengqiupumps.com' },
+            { tag: '540-P-2', equip: 'UF Backwash Pump', motor: 'Brand: Siemens, 22 Kw', pump: 'Brand: Grundfos, Type: NKG 125-100-250', qty: '1 Unit',
+              origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '310-P-1..5', equip: 'UF Filtrate pumps', motor: 'Brand: Siemens, 75 Kw', pump: 'Brand: Grundfos, Type: NKG 200-150-250', qty: '5 Units',
+              origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '540-P-1', equip: 'UF CEB Pump', motor: 'Brand: Siemens, 22 Kw', pump: 'Brand: Grundfos, Type: NKG 125-100-250', qty: '1 Unit',
+              origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '530-P-1..2', equip: 'UF CIP Pump', motor: 'Brand: Siemens, 18.5 Kw', pump: 'Brand: Grundfos, Type: NKG-100-80-125', qty: '2 Units',
+              origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '610-P-1A..3D', equip: 'RO High Pressure Pump', motor: 'Brand: Hoyer, 240 Kw', pump: 'Brand: Danfoss, Model: APP 78', qty: '12 Units',
+              origLink: 'https://assets.danfoss.com/documents/67463/AI269086497344en-000601.pdf',
+              altName: 'Botuo', altLink: 'https://www.botuopump.com' },
+            { tag: '610-P-4A..4D', equip: 'RO Booster Pump', motor: 'Brand: ABB, 75 Kw', pump: 'Brand: Energy Recovery, Type: VPXP 150000', qty: '4 Units',
+              origLink: 'https://energyrecovery.com/pumps/',
+              altName: 'Fenigal', altLink: 'https://www.fgwater.com' },
+            { tag: '620-P-1..2', equip: 'RO CIP Pump', motor: 'Brand: Siemens, 41.5 Kw', pump: 'Brand: Grundfos, Type: NKG-125-80-160', qty: '2 Units',
+               origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '730-P-1..2', equip: 'RO Flushing pump', motor: 'Brand: Siemens, 18.5 Kw', pump: 'Brand: Grundfos, Type: NKG-125-80-160', qty: '3 Units',
+               origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '710-P-1..3', equip: 'Calcite Supply pump', motor: 'Brand: Siemens, 11 Kw', pump: 'Brand: Grundfos, Type: NKG-100-80-125', qty: '3 Units',
+               origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '810-P-1..4', equip: 'Product supply pump', motor: 'Brand: Siemens, 100 Kw', pump: 'Brand: Grundfos, Type: NKG-150-125-400', qty: '4 Units',
+               origLink: 'https://product-selection.grundfos.com/products/nkg-nkge-nkg-bare-shaft',
+              altName: 'CNP', altLink: 'https://www.cnppump.com' },
+            { tag: '1010-DP-1..2', equip: 'Na(OCl) Dosing pump', motor: 'Brand: Grundfos, 24 W', pump: 'Type: DDA12-10', qty: '2 Units',
+               origLink: 'https://product-selection.grundfos.com/products/dda',
+              altName: '', altLink: '' },
+        ];
+
+        const filterData = [
+            { tag: '410-FL-1..4', area: 'Pre treatment', equip: 'Pre Screen', specs: 'Brand: Filter Safe, Model: TTN200-H-14, 100 Micron', qty: '4 Units',
+              origLink: 'https://filtersafe.net/wp-content/uploads/2021/04/Industrial_Product_Catalog_FS-Series_.pdf',
+              altName: 'JX Filtration', altLink: 'https://jxfiltration.com' },
+            { tag: '', area: 'Ultra Filtration', equip: 'UF Module', specs: 'Brand: Memstar, Model: UF-1020ET', qty: '270 Units',
+              origLink: 'https://www.membrania.eu/memstar-uf-1020et/',
+              altName: 'Scinor', altLink: 'https://en.scinormem.com' },
+            { tag: '530-FL-3', area: 'UF CIP', equip: 'Disc Filter', specs: 'Brand: Arkal, Model: Super leader', qty: '4 Units',
+              origLink: 'https://www.netafim.com/en/bynder/20D39F43-6835-416B-847FE44640364923-dec2022_kc_arkal-4-super-leader-iom-en.pdf',
+              altName: 'JX Filtration', altLink: 'https://jxfiltration.com' },
+            { tag: '609-MF-1..4', area: 'Micronic Filter', equip: 'Micronic Filter Housing', specs: 'Brand: Technol, Type: 80C', qty: '4 Units',
+              origLink: 'https://www.technol.si/en/products/filters-and-filter-cartridges/',
+              altName: 'Filson', altLink: 'https://www.filsonfilters.com' },
+            { tag: '', area: 'Micronic Filter', equip: 'Cartridge filter', specs: 'Brand: Brother Filtration, Model: Max-A', qty: '48 pcs',
+              origLink: 'https://sopurewater.com/product/max-a-high-flow-filter-cartridge/',
+              altName: 'Hongtek', altLink: 'https://www.hongtekfiltration.com' },
+            { tag: '', area: 'RO Skids', equip: 'RO Membrane', specs: 'Brand: LG Chem, Type: Sw 440 GR G2', qty: '1,596 units',
+              origLink: 'https://www.lgwatersolutions.com/products/reverse-osmosis/swro/lg-sw-440-gr-g2/',
+              altName: 'Vontron', altLink: 'https://en.vontron.com' },
+        ];
+
+        const powerhouseData = [
+            { equip: 'VFD', specs: 'Brand: Siemens, Model: Sinamics G120X, Capacity: 223.71 Kw', qty: '12 units',
+              origLink: 'https://assets.new.siemens.com/siemens/assets/api/uuid:20e006d3-3499-4277-9429-170260254ee4/sinamics-g120x-brochure.pdf',
+              altName: 'Inovance', altLink: 'https://www.inovance.com' },
+            { equip: 'VFD', specs: 'Brand: Siemens, Model: Sinamics G120X, Capacity: 93.21 Kw', qty: '12 units',
+              origLink: 'https://assets.new.siemens.com/siemens/assets/api/uuid:20e006d3-3499-4277-9429-170260254ee4/sinamics-g120x-brochure.pdf',
+              altName: 'Inovance', altLink: 'https://www.inovance.com' },
+            { equip: 'MV Switch Gear', specs: 'Brand: Schneider Electric, Model: SM6-DM1-W', qty: '6 units',
+              origLink: 'https://www.se.com/ww/en/product-range/978-sm6-24-kv/',
+              altName: '', altLink: '' },
+        ];
+
+        const erdData = [
+            { tag: '610-M-1A..1D', area: 'RO Skid A to D', equip: 'ERD', specs: 'Brand: Energy Recovery Inc, Model: PXQ300', qty: '20 Units',
+              origLink: 'https://energyrecovery.com/wp-content/uploads/2021/06/80315-01-PX-Q300-Data-Sheet.pdf',
+              altName: 'Fenigal', altLink: 'https://www.fgwater.com' },
+        ];
+        
+        const airData = [
+            { tag: '1010-C-1B..2B', equip: 'Air Blower', specs: 'Brand: AirMMax Roots Blower, Model: AMLT100', qty: '2 Units',
+               origLink: 'https://www.airmmax.com/roots-blower.html', altName: '', altLink: '' },
+            { tag: '1010-C-1A..4A', equip: 'Air Compressor', specs: 'Brand: Ascouline Compressors, Model: Max-1200', qty: '4 Units',
+               origLink: '', altName: '', altLink: '' },
+        ];
+
+        const gensetData = [
+            { equip: 'Generator set', engine: 'Brand: Baudouin, Model: 6M16G308/6', alt: 'Brand: Emsa, Model: EGK280-250N', qty: '1 Unit',
+              origLink: 'https://baudouin.com/wp-content/uploads/2023/10/6M16_10403C_PK.S.308.EN_.06.22.pdf',
+              altName: '', altLink: '' },
+        ];
+
+        const valveData = [
+            { area: "Intake System", pid: "210-CHV-001", equip: "Check Valve", size: "10\"", brand: "Bray Valves",
+              origLink: 'https://www.bray.com/butterfly-valves',
+              altName: 'POV Valve', altLink: 'https://www.povvalves.com' },
+            { area: "Intake System", pid: "210-BUVM-001", equip: "Butterfly Valve", size: "14\"", brand: "Bray Valves",
+              origLink: 'https://www.bray.com/butterfly-valves',
+              altName: 'POV Valve', altLink: 'https://www.povvalves.com' },
+            { area: "UF Skid A", pid: "510-BUVM-100A", equip: "Butterfly Valve", size: "8\"", brand: "Bray Valves",
+              origLink: 'https://www.bray.com/butterfly-valves',
+              altName: 'POV Valve', altLink: 'https://www.povvalves.com' },
+             // Simplified Valve List for Demo
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const tables = {
+                'pumps-table': pumpData.map(r => `<tr><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-800">${r.tag}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${r.equip}</td><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-600">${r.motor.replace(/, /g, '\n')}\n${r.pump.replace(/, /g, '\n')}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.qty}</td>${createLinks(r.origLink, r.altLink, r.altName)}</tr>`),
+                'filters-table': filterData.map(r => `<tr><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-800">${r.tag}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.equip}</td><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-600">${r.specs.replace(/, /g, '\n')}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.qty}</td>${createLinks(r.origLink, r.altLink, r.altName)}</tr>`),
+                'powerhouse-table': powerhouseData.map(r => `<tr><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${r.equip}</td><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-600">${r.specs.replace(/, /g, '\n')}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.qty}</td>${createLinks(r.origLink, r.altLink, r.altName)}</tr>`),
+                'erd-table': erdData.map(r => `<tr><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-800">${r.tag}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${r.equip}</td><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-600">${r.specs.replace(/, /g, '\n')}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.qty}</td>${createLinks(r.origLink, r.altLink, r.altName)}</tr>`),
+                'air-table': airData.map(r => `<tr><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-800">${r.tag}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${r.equip}</td><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-600">${r.specs.replace(/, /g, '\n')}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.qty}</td>${createLinks(r.origLink, r.altLink, r.altName)}</tr>`),
+                'genset-table': gensetData.map(r => `<tr><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${r.equip}</td><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-600">${r.engine.replace(/, /g, '\n')}</td><td class="px-6 py-4 whitespace-pre-wrap text-sm text-gray-600">${r.alt.replace(/, /g, '\n')}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.qty}</td>${createLinks(r.origLink, r.altLink, r.altName)}</tr>`),
+                'valves-table': valveData.map(r => `<tr><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.area}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${r.pid}</td><td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${r.equip}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${r.size}</td><td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${r.brand}</td>${createLinks(r.origLink, r.altLink, r.altName)}</tr>`)
+            };
+
+            for (const [tableId, rows] of Object.entries(tables)) {
+                const tableBody = document.getElementById(tableId);
+                if(tableBody) tableBody.innerHTML = rows.join('');
+            }
+
+            initCharts();
+            initSearch();
+            initNavigation();
+        });
+
+        function initCharts() {
+            // Same chart initialization code as before
+            const pumpCounts = pumpData.reduce((acc, pump) => {
+                const type = pump.equip.replace(/pumps?/, '').trim();
+                const qty = parseInt(pump.qty) || 0;
+                acc[type] = (acc[type] || 0) + qty;
+                return acc;
+            }, {});
+            
+            new Chart(document.getElementById('pumpChart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(pumpCounts),
+                    datasets: [{
+                        label: 'Pump Types',
+                        data: Object.values(pumpCounts),
+                        backgroundColor: ['#0e7490', '#059669', '#f59e0b', '#d946ef', '#6366f1', '#db2777', '#0284c7', '#65a30d', '#f97316', '#9333ea'],
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { padding: 15, font: { size: 11 } } }
+                    }
+                }
+            });
+
+            const vfdCounts = powerhouseData
+                .filter(d => d.equip === 'VFD')
+                .reduce((acc, vfd) => {
+                    const capacityMatch = vfd.specs.match(/Capacity: ([\d.]+) Kw/);
+                    if (capacityMatch) {
+                        const capacity = `VFD ${capacityMatch[1]} Kw`;
+                        const qty = parseInt(vfd.qty) || 0;
+                        acc[capacity] = (acc[capacity] || 0) + qty;
+                    }
+                    return acc;
+                }, {});
+
+            new Chart(document.getElementById('vfdChart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(vfdCounts),
+                    datasets: [{
+                        label: 'VFD Quantity',
+                        data: Object.values(vfdCounts),
+                        backgroundColor: '#0891b2',
+                        borderColor: '#0e7490',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function initSearch() {
+            const searchInput = document.getElementById('global-search');
+            searchInput.addEventListener('input', (e) => {
+                const searchTerm = e.target.value.toLowerCase();
+                document.querySelectorAll('.data-table tbody tr').forEach(row => {
+                    const text = row.textContent.toLowerCase();
+                    row.classList.toggle('hidden', !text.includes(searchTerm));
+                });
+            });
+        }
+
+        function initNavigation() {
+            // Same navigation logic as before
+             document.getElementById('sidebar-nav').addEventListener('click', (e) => {
+                const link = e.target.closest('a');
+                if(link) {
+                    e.preventDefault();
+                    const targetId = link.getAttribute('href');
+                    document.querySelector(targetId).scrollIntoView({ behavior: 'smooth' });
+                    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                    link.classList.add('active');
+                }
+            });
+        }
+    </script>
+</body>
+</html>

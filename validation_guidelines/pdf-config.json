@@ -1,0 +1,24 @@
+{
+  "stylesheet": "./pdf-style.css",
+  "body_class": "markdown-body",
+  "marked_options": {
+    "headerIds": true,
+    "smartypants": true
+  },
+  "pdf_options": {
+    "format": "A4",
+    "margin": {
+      "top": "25mm",
+      "bottom": "30mm",
+      "left": "20mm",
+      "right": "20mm"
+    },
+    "printBackground": true,
+    "displayHeaderFooter": true,
+    "headerTemplate": "<div style=\"font-size: 9px; width: 100%; text-align: center; color: #666; border-bottom: 1px solid #ddd; padding-bottom: 5px; margin: 0 20mm;\"><span>Chemical Supplier Validation Guidelines - Vivant Corporation</span></div>",
+    "footerTemplate": "<div style=\"font-size: 8px; width: 100%; display: flex; justify-content: space-between; color: #888; margin: 0 20mm;\"><span>CONFIDENTIAL - Internal Use Only</span><span>Page <span class=\"pageNumber\"></span> of <span class=\"totalPages\"></span></span></div>"
+  },
+  "stylesheet_encoding": "utf-8",
+  "as_html": false,
+  "devtools": false
+}
